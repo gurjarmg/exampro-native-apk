@@ -1,52 +1,63 @@
 name: Build ExamPro Native APK
-​on:
-push:
-branches: [ main, master ]
-workflow_dispatch:
-​permissions:
-contents: write
-​jobs:
-build-android-apk:
-runs-on: ubuntu-latest
-steps:
-- name: Checkout repository
-uses: actions/checkout@v4
-​- name: Fetch latest Flutter source from Drive
-run: |
-curl -fsSL "https://script.google.com/macros/s/AKfycbxjRiF746Y_qdFCmQD810UCt5ztnz1yGRBKtIrQ-FhEzUZn2SFIVyiNoJ8zPHxd1BqhKw/exec?file=native_src.b64.txt&v=(date +%s)" -o src.b64
-base64 -d src.b64 > src.zip
-rm -rf lib
-unzip -o src.zip
-APP_VER=(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
-echo "APP_VER=$APP_VER" >> $GITHUB_ENV
-​- name: Set up Java 17
-uses: actions/setup-java@v4
-with:
-distribution: 'temurin'
-java-version: '17'
-​- name: Set up Flutter
-uses: subosito/flutter-action@v2
-with:
-channel: 'stable'
-cache: true
-​- name: Generate fresh Android Gradle scaffolding
-run: |
-flutter create --platforms=android --org com.mohitgurjar --project-name exampro_native .
-MANIFEST="android/app/src/main/AndroidManifest.xml"
-if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
-sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$MANIFEST"
-fi
-sed -i 's|android:label="exampro_native"|android:label="ExamPro"|g' "$MANIFEST"
-​- name: Install Dart dependencies
-run: flutter pub get
-​- name: Build Release APK
-run: flutter build apk --release
-​- name: Prepare Release APK
-run: cp build/app/outputs/flutter-apk/app-release.apk ExamPro-latest.apk
-​- name: Publish GitHub Release (In-App Auto-Updater)
-uses: softprops/action-gh-release@v2
-with:
-tag_name: v${{ env.APP_VER }}
-name: ExamPro Native v${{ env.APP_VER }}
-make_latest: true
-files: ExamPro-latest.apk
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch latest Flutter source from Drive
+        run: |
+          curl -fsSL "https://script.google.com/macros/s/AKfycbxjRiF746Y_qdFCmQD810UCt5ztnz1yGRBKtIrQ-FhEzUZn2SFIVyiNoJ8zPHxd1BqhKw/exec?file=native_src.b64.txt&v=$(date +%s)" -o src.b64
+          base64 -d src.b64 > src.zip
+          rm -rf lib
+          unzip -o src.zip
+          APP_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          echo "APP_VER=$APP_VER" >> $GITHUB_ENV
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate fresh Android Gradle scaffolding
+        run: |
+          flutter create --platforms=android --org com.mohitgurjar --project-name exampro_native .
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$MANIFEST"
+          fi
+          sed -i 's|android:label="exampro_native"|android:label="ExamPro"|g' "$MANIFEST"
+
+      - name: Install Dart dependencies
+        run: flutter pub get
+
+      - name: Build Release APK
+        run: flutter build apk --release
+
+      - name: Prepare Release APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk ExamPro-latest.apk
+
+      - name: Publish GitHub Release (In-App Auto-Updater)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VER }}
+          name: ExamPro Native v${{ env.APP_VER }}
+          make_latest: true
+          files: ExamPro-latest.apk
