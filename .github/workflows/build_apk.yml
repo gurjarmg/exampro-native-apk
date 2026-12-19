@@ -4,6 +4,15 @@ on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Shorebird mode (release = new base APK, patch = instant live UI patch)'
+        required: true
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - patch
 
 permissions:
   contents: write
@@ -38,6 +47,9 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+
       - name: Generate fresh Android Gradle scaffolding
         run: |
           flutter create --platforms=android --org com.mohitgurjar --project-name exampro_native .
@@ -50,13 +62,44 @@ jobs:
       - name: Install Dart dependencies
         run: flutter pub get
 
-      - name: Build Release APK
-        run: flutter build apk --release --target-platform android-arm64
+      - name: Initialize Shorebird & Assets
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          if [ ! -f shorebird.yaml ]; then
+            shorebird init --force
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add shorebird.yaml
+            git commit -m "chore: add shorebird.yaml"
+            git push origin HEAD:main
+          fi
+          if ! grep -q "shorebird.yaml" pubspec.yaml; then
+            if grep -q "^  assets:" pubspec.yaml; then
+              sed -i '/^  assets:/a\    - shorebird.yaml' pubspec.yaml
+            elif grep -q "^flutter:" pubspec.yaml; then
+              sed -i '/^flutter:/a\  assets:\n    - shorebird.yaml' pubspec.yaml
+            else
+              printf '\nflutter:\n  assets:\n    - shorebird.yaml\n' >> pubspec.yaml
+            fi
+          fi
+
+      - name: Shorebird Release or Patch
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          if [ "${{ inputs.mode || 'release' }}" = "patch" ]; then
+            shorebird patch android --release-version=latest --track=stable --allow-asset-diffs --allow-native-diffs
+          else
+            shorebird release android --artifact apk --target-platform android-arm64
+          fi
 
       - name: Prepare Release APK
+        if: ${{ (inputs.mode || 'release') != 'patch' }}
         run: cp build/app/outputs/flutter-apk/app-release.apk ExamPro-latest.apk
 
       - name: Publish GitHub Release (In-App Auto-Updater)
+        if: ${{ (inputs.mode || 'release') != 'patch' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VER }}
