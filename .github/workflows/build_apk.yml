@@ -13,7 +13,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Unzip Flutter Project
-        run: unzip -o ExamPro_Native_Flutter_Project.zip
+        run: |
+          unzip -o ExamPro_Native_Flutter_Project.zip
+          sed -i "1i import 'dart:ui';" lib/screens/live_exam_screen.dart
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
