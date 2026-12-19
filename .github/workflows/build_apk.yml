@@ -17,8 +17,8 @@ jobs:
 
       - name: Fetch latest Flutter source from Drive
         run: |
-          curl -fsSL "https://script.google.com/macros/s/AKfycbxjRiF746Y_qdFCmQD810UCt5ztnz1yGRBKtIrQ-FhEzUZn2SFIVyiNoJ8zPHxd1BqhKw/exec?file=native_src.b64.txt&v=$(date +%s)" -o src.b64
-          base64 -d src.b64 > src.zip
+          curl -fsSL "https://script.google.com/macros/s/AKfycbxjRiF746Y_qdFCmQD810UCt5ztnz1yGRBKtIrQ-FhEzUZn2SFIVyiNoJ8zPHxd1BqhKw/exec?file=native_src.json&v=$(date +%s)" -o src.json
+          jq -r '.b64' src.json | base64 -d > src.zip
           rm -rf lib
           unzip -o src.zip
           APP_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
