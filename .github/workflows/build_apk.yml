@@ -16,7 +16,7 @@ jobs:
         run: |
           unzip -o ExamPro_Native_Flutter_Project.zip
           sed -i "1i import 'dart:ui';" lib/screens/live_exam_screen.dart
-
+          sed -i "s/const PageTransitionsTheme/PageTransitionsTheme/g" lib/main.dart
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
