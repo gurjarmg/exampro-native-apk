@@ -51,7 +51,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64
 
       - name: Prepare Release APK
         run: cp build/app/outputs/flutter-apk/app-release.apk ExamPro-latest.apk
