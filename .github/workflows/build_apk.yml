@@ -19,8 +19,10 @@ jobs:
         run: |
           curl -fsSL "https://script.google.com/macros/s/AKfycbxjRiF746Y_qdFCmQD810UCt5ztnz1yGRBKtIrQ-FhEzUZn2SFIVyiNoJ8zPHxd1BqhKw/exec?file=native_src.json&v=$(date +%s)" -o src.json
           jq -r '.b64' src.json | base64 -d > src.zip
-          rm -rf lib
+          rm -rf lib keystore
           unzip -o src.zip
+          mkdir -p ~/.android
+          cp -f keystore/debug.keystore ~/.android/debug.keystore
           APP_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
           echo "APP_VER=$APP_VER" >> $GITHUB_ENV
 
