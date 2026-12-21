@@ -1,0 +1,47 @@
+name: Build ExamPro Windows EXE
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Fetch Windows source from Google Drive
+        shell: pwsh
+        run: |
+          $url = "https://script.google.com/macros/s/AKfycbwx7v4XdQtWi5jVZaYaIh_LE7BSjshVBv4KG3FGNPRIVN0QBNk_lw6q_3D89RDRlvJxNg/exec?file=windows_src.json"
+          $resp = Invoke-RestMethod -Uri $url -Method Get -MaximumRedirection 10
+          $bytes = [System.Convert]::FromBase64String($resp.b64)
+          [System.IO.File]::WriteAllBytes("win_src.zip", $bytes)
+          if (Test-Path "lib") { Remove-Item -Recurse -Force "lib" }
+          Expand-Archive -Path "win_src.zip" -DestinationPath "." -Force
+
+      - name: Generate Windows scaffolding & Build Release EXE
+        shell: pwsh
+        run: |
+          flutter config --enable-windows-desktop
+          flutter create --platforms=windows --project-name exampro_native .
+          flutter pub get
+          flutter build windows --release
+
+      - name: Package Portable ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "ExamPro-Windows.zip" -Force
+
+      - name: Upload ExamPro Windows Portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExamPro-Windows-Portable
+          path: ExamPro-Windows.zip
+          retention-days: 30
