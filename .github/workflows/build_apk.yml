@@ -13,7 +13,12 @@ on:
         options:
           - release
           - patch
-
+      release_version:
+        description: 'Shorebird release version to patch (e.g. 2.2.0+22 or latest)'
+        required: false
+        default: 'latest'
+        type: string
+        
 permissions:
   contents: write
 
@@ -89,7 +94,7 @@ jobs:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: |
           if [ "${{ inputs.mode || 'release' }}" = "patch" ]; then
-            shorebird patch android --release-version=latest --track=stable --allow-asset-diffs --allow-native-diffs
+            shorebird patch android --release-version=${{ inputs.release_version || 'latest' }} --track=stable --allow-asset-diffs --allow-native-diffs
           else
             shorebird release android --artifact apk --target-platform android-arm64
           fi
