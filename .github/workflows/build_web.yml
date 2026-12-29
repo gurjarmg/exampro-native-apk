@@ -81,8 +81,18 @@ jobs:
                   if pf and (pf in ("pack_cet_pyq_b.json", "pack_cet_pyq_a.json", "pack_cet_mcq_1.json") or len(wanted) < 4):
                       if pf not in wanted:
                           wanted.append(pf)
-              for pf in wanted[:5]:
-                  fetch(pf)
+              for pf in wanted[:4]:
+                  raw = fetch(pf)
+                  if raw:
+                      try:
+                          pobj = json.loads(raw.decode("utf-8"))
+                          if isinstance(pobj, dict) and isinstance(pobj.get("questions"), list) and len(pobj["questions"]) > 100:
+                              pobj["questions"] = pobj["questions"][:100]
+                              trimmed = json.dumps(pobj, ensure_ascii=False).encode("utf-8")
+                              open(os.path.join(out_dir, pf), "wb").write(trimmed)
+                              print(f"Trimmed {pf} -> 100 Qs ({len(trimmed)/1024:.1f} KB)")
+                      except Exception as e:
+                          print(f"Trim skip {pf}: {e}")
           PYEOF
 
       - name: Setup Pages
