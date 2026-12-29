@@ -49,7 +49,41 @@ jobs:
         run: |
           flutter create --platforms=web .
           flutter pub get
-          flutter build web --release --base-href "/exampro-native-apk/"
+          flutter build web --release --base-href "/exampro-native-apk/" --pwa-strategy=none
+
+      - name: Bundle live Drive preview_data for zero-CORS Web Preview
+        run: |
+          mkdir -p app/build/web/preview_data
+          python3 - << 'PYEOF'
+          import os, re, json, urllib.request, urllib.parse
+          wf = open(".github/workflows/build_apk.yml", encoding="utf-8").read()
+          base_url = re.search(r"https://[^\s\"']+/exec", wf).group(0)
+          out_dir = "app/build/web/preview_data"
+          def fetch(fname):
+              try:
+                  u = f"{base_url}?file={urllib.parse.quote(fname)}"
+                  raw = urllib.request.urlopen(u, timeout=60).read()
+                  if len(raw) > 2:
+                      open(os.path.join(out_dir, fname), "wb").write(raw)
+                      print(f"Bundled {fname} ({len(raw)/1024:.1f} KB)")
+                      return raw
+              except Exception as e:
+                  print(f"Skipped {fname}: {e}")
+              return None
+          cat_raw = fetch("catalog.json")
+          for fn in ["notes_pack.json", "posts_pack.json", "current_pack.json", "app_config.json", "ui_config.json"]:
+              fetch(fn)
+          if cat_raw:
+              cat = json.loads(cat_raw.decode("utf-8"))
+              wanted = []
+              for p in (cat.get("packs") or []):
+                  pf = str(p.get("file") or "")
+                  if pf and (pf in ("pack_cet_pyq_b.json", "pack_cet_pyq_a.json", "pack_cet_mcq_1.json") or len(wanted) < 4):
+                      if pf not in wanted:
+                          wanted.append(pf)
+              for pf in wanted[:5]:
+                  fetch(pf)
+          PYEOF
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
