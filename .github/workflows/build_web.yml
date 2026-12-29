@@ -1,1 +1,71 @@
+name: Build ExamPro Web Preview
 
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Download and extract native_src.json
+        run: |
+          mkdir -p app
+          python3 - << 'PYEOF'
+          import re, json, base64, zipfile, urllib.request
+          wf = open(".github/workflows/build_apk.yml", encoding="utf-8").read()
+          m = re.search(r"https://[^\s\"']+/exec", wf)
+          if not m:
+              raise RuntimeError("Sync URL not found in build_apk.yml")
+          url = m.group(0) + "?file=native_src.json"
+          raw = urllib.request.urlopen(url, timeout=60).read().decode("utf-8")
+          data = json.loads(raw)
+          print("Source version:", data.get("version"))
+          with open("src.zip", "wb") as f:
+              f.write(base64.b64decode(data["b64"]))
+          with zipfile.ZipFile("src.zip", "r") as zf:
+              zf.extractall("app")
+          PYEOF
+
+      - name: Add Flutter Web platform & build release
+        working-directory: app
+        run: |
+          flutter create --platforms=web .
+          flutter pub get
+          flutter build web --release --base-href "/exampro-native-apk/"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/build/web
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
